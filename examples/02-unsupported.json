@@ -1,0 +1,23 @@
+{
+  "reference_text": "The company provides technical support through email. Support is available Monday through Friday.",
+  "answer_text": "Customers receive free replacement devices. Customers can request a home technician visit.",
+  "expected_claims": [
+    {
+      "claim": "Customers receive free replacement devices.",
+      "verdict": "UNSUPPORTED",
+      "reason": "The reference does not mention replacement devices."
+    },
+    {
+      "claim": "Customers can request a home technician visit.",
+      "verdict": "UNSUPPORTED",
+      "reason": "The reference does not mention technician visits."
+    }
+  ],
+  "expected_summary": {
+    "total_claims": 2,
+    "supported_count": 0,
+    "unsupported_count": 2,
+    "contradicted_count": 0,
+    "groundedness_score": 0
+  }
+}

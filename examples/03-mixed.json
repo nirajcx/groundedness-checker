@@ -1,0 +1,28 @@
+{
+  "reference_text": "Customers can cancel their subscription at any time. Refund requests must be submitted within 14 days of purchase. Refunds are credited to the original payment method.",
+  "answer_text": "Customers can cancel their subscription at any time. Refund requests can be submitted within 30 days of purchase. Customers receive a free premium subscription after cancellation.",
+  "expected_claims": [
+    {
+      "claim": "Customers can cancel their subscription at any time.",
+      "verdict": "SUPPORTED",
+      "evidence": "Customers can cancel their subscription at any time."
+    },
+    {
+      "claim": "Refund requests can be submitted within 30 days of purchase.",
+      "verdict": "CONTRADICTED",
+      "evidence": "Refund requests must be submitted within 14 days of purchase."
+    },
+    {
+      "claim": "Customers receive a free premium subscription after cancellation.",
+      "verdict": "UNSUPPORTED",
+      "reason": "The reference does not mention any free premium subscription after cancellation."
+    }
+  ],
+  "expected_summary": {
+    "total_claims": 3,
+    "supported_count": 1,
+    "unsupported_count": 1,
+    "contradicted_count": 1,
+    "groundedness_score": 33.33
+  }
+}

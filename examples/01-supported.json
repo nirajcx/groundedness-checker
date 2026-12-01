@@ -1,0 +1,23 @@
+{
+  "reference_text": "Employees can work remotely for up to three days per week. Remote work requires manager approval. The company provides a monthly internet allowance of INR 1,000.",
+  "answer_text": "Employees can work remotely for up to three days per week. Manager approval is required for remote work.",
+  "expected_claims": [
+    {
+      "claim": "Employees can work remotely for up to three days per week.",
+      "verdict": "SUPPORTED",
+      "evidence": "Employees can work remotely for up to three days per week."
+    },
+    {
+      "claim": "Manager approval is required for remote work.",
+      "verdict": "SUPPORTED",
+      "evidence": "Remote work requires manager approval."
+    }
+  ],
+  "expected_summary": {
+    "total_claims": 2,
+    "supported_count": 2,
+    "unsupported_count": 0,
+    "contradicted_count": 0,
+    "groundedness_score": 100
+  }
+}
