@@ -221,3 +221,12 @@ __marimo__/
 
 # Streamlit
 .streamlit/secrets.toml
+
+# Dashboard dependencies, build output, and local environment
+node_modules/
+.next/
+*.tsbuildinfo
+.env.*
+!.env.example
+!frontend/lib/
+frontend/next-env.d.ts

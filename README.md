@@ -1,67 +1,92 @@
 # GroundCheck
 
-GroundCheck checks an AI answer against a supplied English policy. Each result pairs the original claim with a verdict, an explanation, and a verbatim reference excerpt when one is available.
+GroundCheck evaluates an AI-generated answer against a short English policy. It returns the original claims, a verdict for each, a reference excerpt when available, and a groundedness score. The offline CLI and optional web dashboard use the same deterministic Python checker.
 
-## Run it
+## Quick start
 
-From the repository root, run all three supplied cases with **Python 3.11+ and Make**. The demo uses only the standard library and works offline on a fresh checkout.
+From the repository root, run the three assessment examples with Python 3.11+ and Make. This command works offline and requires no installation.
 
 ```sh
 make demo
 ```
 
-To install the development dependencies and run the full suite on macOS or Linux:
+If your system `python3` is older than 3.11, select a supported interpreter for Make, for example with `export PYTHON=python3.12`. Use that interpreter for direct CLI calls as well.
 
-```sh
-make dev
-make test
-```
-
-Setup creates a local virtual environment and installs the package and Pytest. Installation needs a package index or a populated package cache. Tests run offline, including subprocess tests of the actual CLI. On Windows use `py -3 -m venv .venv`, then `.venv\Scripts\python -m pip install -e ".[dev]"` and `.venv\Scripts\python -m pytest -q`.
-
-Check custom text, UTF-8 files, or a single example after setup:
-
-```sh
-.venv/bin/groundcheck --reference 'The fee is $12.50.' --answer 'The fee is $15.'
-.venv/bin/groundcheck --reference-file policy.txt --answer-file answer.txt
-.venv/bin/groundcheck --example examples/03-mixed.json
-```
-
-The CLI prints JSON to stdout. A successful evaluation exits with status 0, including when a claim is contradicted. Invalid input or an unreadable file produces a diagnostic on stderr and exits with status 2. For direct Python use:
-
-```python
-from groundcheck.checker import check
-
-result = check("The fee is $12.50.", "The fee is $15.")
-print(result["claims"][0]["verdict"])  # CONTRADICTED
-```
-
-## How a verdict is reached
-
-1. The checker validates each input (1–50,000 characters, including at least one nonblank statement). It extracts sentences, marked list items, and recognizable independent clauses joined by “and” or a semicolon. It keeps potentially shared qualifiers with the coordinated text. Ambiguous compounds can therefore count as one claim. The output uses slices of the original text.
-2. It creates comparison copies with normalized whitespace, letter case, and common numeric formats for quantities. A narrow paraphrase rule aligns “A is required for B” with “B requires A.” Argument order elsewhere remains significant.
-3. It scans every reference excerpt for each claim. **SUPPORTED** requires a whole normalized statement match. **CONTRADICTED** requires an explicit polarity reversal or an incompatible numeric value under a recognized rule. For a fee, the actor, relationship, and currency must align. For a deadline, a permission extending beyond a mandatory window must describe the same action, unit, and time anchor.
-4. **UNSUPPORTED** means the checker could not establish the claim. It also covers cases where different excerpts yield conflicting verdicts. Shared terms select a nearby excerpt for inspection. When there is no overlap, evidence is `null`. For an unsupported claim, any excerpt shown is context only.
-5. The groundedness score is `round(100 * supported_count / total_claims, 2)`. Each extracted claim contributes equally. A contradictory claim and an unverifiable claim both contribute zero.
-
-The checker lives in `backend/groundcheck/checker.py`. The CLI handles argument parsing, files, and serialization in `backend/groundcheck/cli.py`. Both run locally without infrastructure. A full scan keeps evidence selection inspectable for small policies and costs roughly one comparison per claim–excerpt pair.
-
-## Supplied examples
-
-Each JSON fixture contains the reference, answer, expected claims, and expected summary. The CLI reads only the input fields. Tests compare its output against the supplied expectations, including the order, original claim text, decisive evidence, counts, and score.
-
-| Fixture in `examples/` | Verdicts in answer order | Score |
+| Example | Verdicts in answer order | Score |
 | --- | --- | ---: |
-| `01-supported.json` | Supported, supported | 100% |
-| `02-unsupported.json` | Unsupported, unsupported | 0% |
-| `03-mixed.json` | Supported, contradicted, unsupported | 33.33% |
+| Remote work | Supported, supported | 100% |
+| Technical support | Unsupported, unsupported | 0% |
+| Cancellation and refunds | Supported, contradicted, unsupported | 33.33% |
 
-Independent tests in `backend/tests/` exercise negation, role reversal, unrelated quantities, units and decimal currency, dropped qualifiers, compound claims, conflicting evidence, empty input, and file-based CLI use.
+Each file in `examples/` contains the reference, answer, and expected results. The CLI evaluates only the two input fields.
 
-## Limits and next steps
+## Check your own answer
 
-- Best suited to short, declarative English policies. Sentence boundaries around abbreviations, headings, quotations, and implied subjects can be ambiguous. List blocks with a colon lead-in are retained together. A qualifier in another paragraph can still lose its scope.
-- The rules recognize a small set of paraphrases. Synonyms, implicit facts, cross-sentence references, and conversions such as “one week” to “seven days” commonly yield unsupported verdicts. The checker does not assess whether the answer omitted a policy fact.
-- Numeric checks cover explicit amounts, percentages, durations, and a narrow deadline construction. Ranges, approximate quantities, multi-number statements, and unit conversions need additional reasoning. Monetary formatting assumes an English decimal point and comma grouping.
-- Verdicts describe textual grounding, assuming the reference itself is accurate. An unsupported result calls for human review. The score measures the fraction verified by these rules.
-- A useful next evaluation would measure false support and missed support on independently labeled paraphrases and policy exceptions. Semantic retrieval could then select candidates in longer documents, with entailment tested separately before changing verdicts.
+```sh
+PYTHONPATH=backend python3 -m groundcheck.cli \
+  --reference 'Doors are locked.' --answer 'Doors are not locked.'
+```
+
+The result includes this claim and an overall score of 0:
+
+```json
+{
+  "claim": "Doors are not locked.",
+  "verdict": "CONTRADICTED",
+  "evidence": "Doors are locked.",
+  "explanation": "The reference gives the opposite polarity for the same proposition."
+}
+```
+
+For UTF-8 files, use `--reference-file policy.txt --answer-file answer.txt`. To run a single example, use `--example examples/03-mixed.json`. The CLI writes JSON to stdout. Invalid input exits with status 2 and a diagnostic on stderr.
+
+## Optional web application
+
+On macOS or Linux, install Python 3.11+, Make, Node.js 22.13+ and npm. Dependency installation requires internet access or populated package caches. From the repository root:
+
+```sh
+make install
+make start
+```
+
+Open the [dashboard](http://localhost:3000). Select an example or paste both texts, then choose **Analyze Answer**. Filter the claims or export the complete evaluation as JSON. Ctrl-C stops both servers. To run them in separate terminals, use `make backend` and `make frontend`.
+
+The dashboard defaults to port 3000 and the API to 8000. Use `make start API_PORT=8011` for a different API port. Set `NEXT_PUBLIC_API_BASE_URL` to override the browser’s API address. Set `GROUNDCHECK_CORS_ORIGINS` if the dashboard origin changes. The API accepts up to 50,000 characters per input. Lower this with `GROUNDCHECK_MAX_CHARS`. For all settings, see `.env.example` and export any overrides in your shell before starting the application.
+
+## Tests
+
+```sh
+make dev      # Core package and Pytest only
+make test     # Offline core and CLI tests, including all three example fixtures
+```
+
+After `make install`, the full-stack checks are:
+
+```sh
+make test-api
+npm --prefix frontend run lint
+npm --prefix frontend run typecheck
+npm --prefix frontend run build
+```
+
+## Architecture and verdicts
+
+The CLI and FastAPI call `groundcheck.checker.check(reference_text, answer_text)`. FastAPI validates requests and adds a UUID and UTC timestamp to each result. The Next.js dashboard fetches examples and displays the API response. Endpoints are `GET /health`, `GET /api/v1/examples`, and `POST /api/v1/check`. The POST accepts the same two text fields as the Python function. Interactive schemas and examples are available in [Swagger UI](http://127.0.0.1:8000/docs).
+
+The checker splits statements and recognizable independent clauses, retaining potentially shared conditions. It preserves original text for display and compares normalized copies. Each claim is compared with every reference excerpt.
+
+| Verdict | Rule |
+| --- | --- |
+| **SUPPORTED** | A complete statement matches after normalization or a recognized paraphrase, such as “A is required for B” and “B requires A.” |
+| **CONTRADICTED** | A rule finds opposite polarity or incompatible quantities for the same fact. For example, permitting a 30-day refund window conflicts with a mandatory 14-day deadline for the same request. |
+| **UNSUPPORTED** | The rules find insufficient or conflicting evidence. Keyword overlap can select a nearby excerpt for inspection. An excerpt shown here does not establish the claim. |
+
+**Groundedness score** = 100 × supported claims ÷ total evaluated claims, rounded to two decimal places. Blank inputs and inputs with no extracted statements produce a validation error.
+
+## Scope and limitations
+
+The assessment calls for a small, reproducible checker whose decisions a reviewer can explain. We intentionally excluded persistence and external AI models. Evaluation runs locally and the dashboard keeps results only in page memory.
+
+Unfamiliar paraphrases can go unrecognized. Complex conditions and ambiguous conjunctions can affect claim boundaries and scope. Unit conversions such as one week to seven days, and evidence distributed across multiple sentences, commonly produce unsupported verdicts. Scores reflect what these rules could verify against the supplied policy.
+
+A useful next improvement would be a held-out set of human-labeled policy exceptions and paraphrases to measure false support and missed support separately.
